@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard - SL Tunnel Pro</title>
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    .dashboard-container {
+      padding: 50px;
+      max-width: 1200px;
+      margin: auto;
+    }
+    .dashboard-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 50px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 30px;
+    }
+    .dashboard-header h1 {
+      font-size: 36px;
+    }
+    .logout-btn {
+      background: #ef4444;
+      color: white;
+      padding: 10px 20px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: 0.3s;
+      font-weight: 600;
+    }
+    .logout-btn:hover {
+      background: #dc2626;
+    }
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 30px;
+      margin-bottom: 50px;
+    }
+    .dashboard-card {
+      background: rgba(26, 31, 58, 0.6);
+      backdrop-filter: blur(10px);
+      padding: 30px;
+      border-radius: 12px;
+      border: 1px solid rgba(0, 212, 255, 0.2);
+    }
+    .dashboard-card h2 {
+      color: var(--primary);
+      margin-bottom: 15px;
+      font-size: 18px;
+    }
+    .dashboard-card p {
+      color: var(--text-secondary);
+      margin-bottom: 10px;
+    }
+    .upgrade-btn {
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      color: var(--bg-dark);
+      padding: 12px 25px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: bold;
+      transition: 0.3s;
+      margin-top: 20px;
+      text-decoration: none;
+      display: inline-block;
+    }
+    .upgrade-btn:hover {
+      transform: translateY(-2px);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    th, td {
+      text-align: left;
+      padding: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      color: var(--primary);
+      font-weight: 600;
+    }
+    td {
+      color: var(--text-secondary);
+    }
+  </style>
+</head>
+<body>
+
+<nav>
+  <a href="/" class="logo">🚀 SL TUNNEL PRO</a>
+  <div class="nav-links">
+    <a href="/dashboard.html">Dashboard</a>
+    <button class="logout-btn" onclick="logout()">Logout</button>
+  </div>
+</nav>
+
+<div class="dashboard-container">
+  <div class="dashboard-header">
+    <div>
+      <h1>Your Dashboard</h1>
+      <p style="color: var(--text-secondary); margin-top: 10px;">Welcome, <span id="userEmail"></span></p>
+    </div>
+  </div>
+
+  <div class="dashboard-grid">
+    <div class="dashboard-card">
+      <h2>Account Information</h2>
+      <p><strong>Email:</strong> <span id="email"></span></p>
+      <p><strong>Full Name:</strong> <span id="fullName"></span></p>
+      <p><strong>Member Since:</strong> <span id="createdAt"></span></p>
+    </div>
+
+    <div class="dashboard-card">
+      <h2>Subscription Status</h2>
+      <p><strong>Current Plan:</strong> <span id="planName"></span></p>
+      <p><strong>Status:</strong> <span id="status"></span></p>
+      <p><strong>Valid Until:</strong> <span id="nextBilling"></span></p>
+      <a href="/pricing.html" class="upgrade-btn">Upgrade Plan</a>
+    </div>
+  </div>
+
+  <div class="dashboard-card">
+    <h2>Payment History</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Plan</th>
+          <th>Amount</th>
+          <th>Date</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="paymentHistory">
+        <tr>
+          <td colspan="4" style="text-align: center; padding: 20px;">Loading...</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="/firebase-config.js"></script>
+
+<script>
+auth.onAuthStateChanged(async (user) => {
+  if (!user) {
+    window.location.href = "/login";
+    return;
+  }
+
+  const userData = await db.collection("users").doc(user.uid).get();
+  const data = userData.data();
+
+  document.getElementById("userEmail").textContent = user.email;
+  document.getElementById("email").textContent = user.email;
+  document.getElementById("fullName").textContent = data?.fullName || "Not set";
+  document.getElementById("createdAt").textContent = new Date(data?.createdAt?.toDate()).toLocaleDateString();
+  document.getElementById("planName").textContent = data?.subscription?.plan || "None";
+  document.getElementById("status").textContent = data?.subscription?.status || "Inactive";
+  document.getElementById("nextBilling").textContent = data?.subscription?.nextBilling 
+    ? new Date(data.subscription.nextBilling.toDate()).toLocaleDateString() 
+    : "N/A";
+
+  const payments = await db.collection("users").doc(user.uid).collection("payments").orderBy("date", "desc").get();
+  const paymentHistoryTable = document.getElementById("paymentHistory");
+  
+  if (payments.empty) {
+    paymentHistoryTable.innerHTML = `<tr><td colspan="4" style="text-align: center; padding: 20px;">No payment history yet</td></tr>`;
+  } else {
+    paymentHistoryTable.innerHTML = payments.docs.map(doc => {
+      const payment = doc.data();
+      return `
+        <tr>
+          <td>${payment.plan}</td>
+          <td>LKR ${payment.amount}</td>
+          <td>${new Date(payment.date?.toDate()).toLocaleDateString()}</td>
+          <td style="color: #86efac;">✓ Completed</td>
+        </tr>
+      `;
+    }).join("");
+  }
+});
+
+function logout() {
+  auth.signOut().then(() => {
+    alert("✅ Logged out successfully!");
+    window.location.href = "/";
+  });
+}
+</script>
+
+</body>
+</html>

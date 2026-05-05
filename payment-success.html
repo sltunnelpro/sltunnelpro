@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Processing Payment - SL Tunnel Pro</title>
+    <link rel="stylesheet" href="/style.css">
+    <style>
+        .status-container {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            flex-direction: column;
+            padding: 20px;
+        }
+        .status-box {
+            background: rgba(26, 31, 58, 0.6);
+            backdrop-filter: blur(10px);
+            padding: 60px 40px;
+            border-radius: 16px;
+            border: 1px solid var(--border);
+            max-width: 550px;
+            width: 100%;
+        }
+        .loader {
+            border: 5px solid var(--border);
+            border-top: 5px solid var(--primary);
+            border-radius: 50%;
+            width: 60px;
+            height: 60px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 30px auto;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .success-icon {
+            font-size: 70px;
+            color: var(--primary);
+            line-height: 1;
+            margin-bottom: 20px;
+            animation: pop-in 0.5s ease-out;
+        }
+        @keyframes pop-in {
+            0% { transform: scale(0); }
+            100% { transform: scale(1); }
+        }
+        h1 {
+            font-size: 32px;
+            margin-bottom: 15px;
+        }
+        p {
+            color: var(--text-secondary);
+            font-size: 16px;
+            margin-bottom: 30px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="status-container">
+    <div class="status-box">
+        
+        <div id="processing-state">
+            <div class="loader"></div>
+            <h1>Processing Your Subscription</h1>
+            <p>Please wait while we activate your account. Do not close this page.</p>
+        </div>
+
+        <div id="success-state" style="display: none;">
+            <div class="success-icon">✓</div>
+            <h1>Payment Successful!</h1>
+            <p>Your account is now active. Redirecting to your dashboard...</p>
+            <a href="/dashboard.html" class="btn-primary">Go to Dashboard</a>
+        </div>
+
+        <div id="error-state" style="display: none;">
+             <div class="success-icon" style="color: #ef4444;">!</div>
+            <h1>An Error Occurred</h1>
+            <p>We could not activate your subscription. Please contact support.</p>
+            <a href="/" class="btn-primary">Return Home</a>
+        </div>
+
+    </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="/firebase-config.js"></script>
+
+<script>
+    window.onload = function() {
+        auth.onAuthStateChanged(async (user) => {
+            if (!user) {
+                return showError("User not logged in.");
+            }
+            
+            const userId = user.uid;
+            const path = window.location.pathname;
+            
+            let planName = '';
+            let amount = 0;
+            let durationInDays = 0;
+
+            if (path.includes('12')) {
+                planName = '12 Month Plan';
+                amount = 3600;
+                durationInDays = 365;
+            } else if (path.includes('6')) {
+                planName = '6 Month Plan';
+                amount = 2400;
+                durationInDays = 180;
+            } else if (path.includes('1')) {
+                planName = '1 Month Pass';
+                amount = 500;
+                durationInDays = 30;
+            }
+
+            if (planName) {
+                try {
+                    const nextBillingDate = new Date(Date.now() + durationInDays * 24 * 60 * 60 * 1000);
+
+                    await db.collection("users").doc(userId).update({
+                        "subscription.plan": planName,
+                        "subscription.status": "active",
+                        "subscription.nextBilling": nextBillingDate
+                    });
+                    
+                    await db.collection("users").doc(userId).collection("payments").add({
+                        plan: planName, 
+                        amount: amount, 
+                        currency: 'LKR', 
+                        date: new Date(), 
+                        paymentMethod: 'PayPal'
+                    });
+
+                    showSuccess();
+                    setTimeout(() => { window.location.href = '/dashboard'; }, 3000);
+
+                } catch (error) {
+                    showError("Firebase Update Error: " + error.message);
+                }
+            } else {
+                showError("Could not determine plan from URL.");
+            }
+        });
+    };
+
+    function showSuccess() {
+        document.getElementById('processing-state').style.display = 'none';
+        document.getElementById('success-state').style.display = 'block';
+    }
+
+    function showError(message) {
+        console.error(message);
+        document.getElementById('processing-state').style.display = 'none';
+        document.getElementById('error-state').style.display = 'block';
+    }
+</script>
+
+</body>
+</html>
